@@ -1,0 +1,80 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "../supabase";
+import { Header } from "../ui";
+import { FirmaKodu, Uyeler, Araclar } from "./Firma";
+
+export default function Yonetici({ user, toast, onFirmsLoaded }) {
+  const [firms, setFirms] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [form, setForm] = useState({ name: "", vkn: "", ledger_type: "bilanco" });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("firms").select("id, name, vkn, ledger_type, join_code, created_at").order("created_at", { ascending: false });
+    const { data: pend } = await supabase.from("memberships").select("firm_id").eq("status", "pending");
+    const counts = {};
+    (pend || []).forEach((p) => { counts[p.firm_id] = (counts[p.firm_id] || 0) + 1; });
+    const list = (data || []).map((f) => ({ ...f, pending: counts[f.id] || 0 }));
+    setFirms(list);
+    onFirmsLoaded?.(list);
+  }, [onFirmsLoaded]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function create(e) {
+    e.preventDefault();
+    if (form.name.trim().length < 2) return toast("Firma adını yaz.");
+    setBusy(true);
+    const { data, error } = await supabase.from("firms").insert({ name: form.name.trim(), vkn: form.vkn.trim() || null, ledger_type: form.ledger_type }).select("id").single();
+    setBusy(false);
+    if (error) return toast("Firma oluşturulamadı.");
+    setForm({ name: "", vkn: "", ledger_type: "bilanco" });
+    await load();
+    setOpen(data.id);
+    toast("Firma açıldı. QR'ı patrona gönder; patron kayıt olunca onu 'Patron' olarak onayla.");
+  }
+
+  const firm = firms?.find((f) => f.id === open);
+  if (firm) {
+    return (
+      <div className="page">
+        <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => { setOpen(null); load(); }}>← Firmalar</button>
+        <Header eyebrow={firm.ledger_type === "bilanco" ? "Bilanço esası" : "İşletme defteri"} title={firm.name} />
+        <FirmaKodu name={firm.name} code={firm.join_code} />
+        <Uyeler firmId={firm.id} isAdmin myId={user.id} toast={toast} />
+        <Araclar firmId={firm.id} toast={toast} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page">
+      <Header eyebrow="Yönetici" title="Firmalar" />
+      <form className="card" onSubmit={create}>
+        <h2>Yeni firma</h2>
+        <label className="field" htmlFor="fn">Firma adı<input id="fn" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+        <div className="grid2">
+          <label className="field" htmlFor="vkn">VKN / TCKN<input id="vkn" className="input" inputMode="numeric" value={form.vkn} onChange={(e) => setForm({ ...form, vkn: e.target.value.replace(/\D/g, "").slice(0, 11) })} /></label>
+          <label className="field" htmlFor="lt">Defter türü
+            <select id="lt" className="input" value={form.ledger_type} onChange={(e) => setForm({ ...form, ledger_type: e.target.value })}>
+              <option value="bilanco">Bilanço esası</option>
+              <option value="isletme">İşletme defteri</option>
+            </select>
+          </label>
+        </div>
+        <button className="btn primary" disabled={busy}>Firmayı aç</button>
+      </form>
+      {firms === null ? <p className="empty">Yükleniyor…</p> : null}
+      {firms?.length === 0 ? <p className="empty">Henüz firma yok. İlk müşterini yukarıdan ekle.</p> : null}
+      {firms?.map((f) => (
+        <button key={f.id} className="card" style={{ textAlign: "left", cursor: "pointer", flexDirection: "row", alignItems: "center" }} onClick={() => setOpen(f.id)}>
+          <div className="stack" style={{ flex: 1 }}>
+            <span style={{ fontWeight: 600 }}>{f.name}</span>
+            <span className="small">Kod {f.join_code} · {f.ledger_type === "bilanco" ? "Bilanço" : "İşletme"}</span>
+          </div>
+          {f.pending ? <span className="pill pill-amber">{f.pending} onay bekliyor</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -93,8 +93,12 @@ update public.documents set status = 'soru', processed_at = now(), extracted = '
 Soru kuralları: tek soru, 2-3 seçenek, ilk seçenek önerin, patronun anlayacağı dil (hesap kodu yazma).
 Fotoğraf hiç okunamıyorsa: `status = 'hata'`, `processing_note = 'Fotoğraf okunamadı, tekrar çekilmeli'`.
 
-### 6. Akşam turu (İstanbul saatiyle 18:00'den sonraki ilk tur)
-Bugün belge gelen her firma için ay başından bugüne `journal_lines` üzerinden gelir (60, 64 eksi 61), gider (62, 63, 65, 66, 68, 70-77), kasa (100), banka (102), alacak (120) ve borç (320) bakiyelerini hesapla. Bir CFO gibi 3-4 kısa paragraf yaz: sonuç, en çok artan gider ve nedeni, tahsilat riski, kasa/banka kontrolü, bir somut öneri. Rakam uydurma; sadece hesapladığını yaz.
+### 6. CFO yorumu (istenince ve haftalık)
+Yorum iki durumda yazılır:
+- **İstek varsa (her turda bak):** `select * from public.cfo_requests where done_at is null;` Her istek için o firmaya yorum yaz, sonra `update public.cfo_requests set done_at = now() where id = '<id>';`
+- **Haftalık:** Pazartesi günü (Europe/Istanbul) ve o firmanın bu hafta `cfo_insights` kaydı yoksa, son 7 günde kaydı olan her firma için bir yorum yaz.
+
+Yorum için ay başından bugüne `journal_lines` üzerinden gelir (60, 64 eksi 61), gider (62, 63, 65, 66, 68, 70-77), kasa (100), banka (102), alacak (120) ve borç (320) bakiyelerini hesapla. Bir CFO gibi 3-4 kısa paragraf yaz: sonuç, en çok artan gider ve nedeni, tahsilat riski, kasa/banka kontrolü, bir somut öneri. Rakam uydurma; sadece hesapladığını yaz.
 ```sql
 insert into public.cfo_insights (firm_id, period, content) values ('<firm>', '<YYYY-MM>', '<metin>');
 ```

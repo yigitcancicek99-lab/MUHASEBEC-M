@@ -3,16 +3,26 @@ import { supabase, tl } from "../supabase";
 import { Header } from "../ui";
 
 // Patronun ana ekranı. CFO yorumu asistan tarafından yazıldığında en üstte görünür.
-export default function Ozet({ firm }) {
+export default function Ozet({ firm, user, canRequest = false }) {
   const [d, setD] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  async function requestInsight() {
+    setBusy(true);
+    await supabase.from("cfo_requests").insert({ firm_id: firm.firm_id, requested_by: user.id });
+    setBusy(false);
+    setTick((t) => t + 1);
+  }
 
   useEffect(() => {
     (async () => {
       const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
-      const [docs, insight, lines] = await Promise.all([
+      const [docs, insight, lines, pend] = await Promise.all([
         supabase.from("documents").select("status, kind, extracted, created_at").eq("firm_id", firm.firm_id).gte("created_at", start.toISOString()),
         supabase.from("cfo_insights").select("content, period, created_at").eq("firm_id", firm.firm_id).order("created_at", { ascending: false }).limit(1),
         supabase.from("journal_lines").select("account_code, debit, credit, journal_entries!inner(entry_date)").eq("firm_id", firm.firm_id).gte("journal_entries.entry_date", start.toISOString().slice(0, 10)),
+        supabase.from("cfo_requests").select("id", { count: "exact", head: true }).eq("firm_id", firm.firm_id).is("done_at", null),
       ]);
       const L = lines.data || [];
       const sum = (pred, f) => L.filter((l) => pred(l.account_code)).reduce((s, l) => s + Number(f(l)), 0);
@@ -20,9 +30,9 @@ export default function Ozet({ firm }) {
       // 62-63, 65-66, 68 ve 70-77 gider/maliyet hesaplarıdır.
       const gelir = sum((c) => /^(60|64)/.test(c), (l) => l.credit - l.debit) - sum((c) => /^61/.test(c), (l) => l.debit - l.credit);
       const gider = sum((c) => /^(62|63|65|66|68|7[0-7])/.test(c), (l) => l.debit - l.credit);
-      setD({ docs: docs.data || [], insight: insight.data?.[0], gelir, gider });
+      setD({ docs: docs.data || [], insight: insight.data?.[0], gelir, gider, pending: (pend.count || 0) > 0 });
     })();
-  }, [firm.firm_id]);
+  }, [firm.firm_id, tick]);
 
   const month = new Date().toLocaleDateString("tr-TR", { month: "long", year: "numeric" });
   if (!d) return <div className="page"><Header eyebrow={firm.firm_name} title={month} /><p className="empty">Yükleniyor…</p></div>;
@@ -40,10 +50,20 @@ export default function Ozet({ firm }) {
       <div className="card accent">
         <h2 style={{ color: "#134e4a" }}>Dijital CFO'nun yorumu</h2>
         {d.insight ? (
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-line" }}>{d.insight.content}</p>
+          <>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-line" }}>{d.insight.content}</p>
+            <span className="small">{new Date(d.insight.created_at).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}</span>
+          </>
         ) : (
-          <p className="sub" style={{ fontSize: 13 }}>İlk fişler işlendikçe asistan burada harcamaların, nakit akışın ve tahsilatların hakkında yorum ve öneri yazacak.</p>
+          <p className="sub" style={{ fontSize: 13 }}>Asistan her pazartesi haftalık yorum yazar. İstediğin an yeni bir yorum da isteyebilirsin.</p>
         )}
+        {canRequest ? (
+          d.pending ? (
+            <p className="small" style={{ margin: 0 }}>Yorum istendi; asistan bir sonraki turda (en geç 1 saat içinde, mesai saatlerinde) yazacak.</p>
+          ) : (
+            <button className="btn" onClick={requestInsight} disabled={busy}>{busy ? "İsteniyor…" : "Güncel yorum iste"}</button>
+          )
+        ) : null}
       </div>
     </div>
   );

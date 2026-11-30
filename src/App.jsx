@@ -138,7 +138,7 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
   return (
     <div className="app">
       {switcher}
-      {tab === "ozet" ? <Ozet firm={firm} /> : null}
+      {tab === "ozet" ? <Ozet firm={firm} user={user} canRequest /> : null}
       {tab === "cek" ? <FisCek firm={firm} user={user} toast={toast} /> : null}
       {tab === "sorular" ? <Sorular eyebrow={firm.firm_name} firmId={firm.firm_id} userId={user.id} onCount={setQCount} /> : null}
       {tab === "firma" ? (

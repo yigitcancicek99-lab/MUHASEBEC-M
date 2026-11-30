@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, tl } from "../supabase";
 import { Header } from "../ui";
+import Bilanco from "./Bilanco";
 
 // Tüm kayıtlar: ay seçilir, tür filtrelenir, gider dağılımı ve madde detayı görülür.
 const isExpense = (c) => /^(62|63|65|66|68|7[0-8])/.test(c);
@@ -36,6 +37,7 @@ export default function Kayitlar({ firm, toast }) {
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(null);
   const [pending, setPending] = useState(0);
+  const [view, setView] = useState("kayitlar");
 
   useEffect(() => {
     setRows(null);
@@ -87,7 +89,12 @@ export default function Kayitlar({ firm, toast }) {
 
   return (
     <div className="page">
-      <Header eyebrow={firm.firm_name} title="Kayıtlar" />
+      <Header eyebrow={firm.firm_name} title={view === "bilanco" ? "Bilanço" : "Kayıtlar"} />
+      <div className="seg" role="tablist">
+        <button role="tab" aria-selected={view === "kayitlar"} onClick={() => setView("kayitlar")}>Kayıtlar</button>
+        <button role="tab" aria-selected={view === "bilanco"} onClick={() => setView("bilanco")}>Bilanço</button>
+      </div>
+      {view === "bilanco" ? <Bilanco firm={firm} /> : (<>
       <select className="input" aria-label="Ay" value={month} onChange={(e) => setMonth(e.target.value)}>
         {months.map((m) => <option key={m.v} value={m.v}>{m.l}</option>)}
       </select>
@@ -154,6 +161,7 @@ export default function Kayitlar({ firm, toast }) {
           })}
         </>
       )}
+      </>)}
     </div>
   );
 }

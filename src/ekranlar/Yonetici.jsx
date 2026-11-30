@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { Header } from "../ui";
-import { FirmaKodu, Uyeler, Araclar } from "./Firma";
+import { FirmaKodu, Uyeler, Araclar, DavetLinki } from "./Firma";
 import Acilis from "./Acilis";
 
 export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
@@ -32,7 +32,7 @@ export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
     setForm({ name: "", vkn: "", ledger_type: "bilanco", gider_secenegi: "7A" });
     await load();
     setOpen(data.id);
-    toast("Firma açıldı. QR'ı patrona gönder; patron kayıt olunca onu 'Patron' olarak onayla.");
+    toast("Firma açıldı. Patron davet linkini oluşturup patrona gönder.");
   }
 
   const firm = firms?.find((f) => f.id === open);
@@ -42,6 +42,8 @@ export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
         <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => { setOpen(null); load(); }}>← Firmalar</button>
         <Header eyebrow={firm.ledger_type === "bilanco" ? "Bilanço esası" : "İşletme defteri"} title={firm.name} />
         <button className="btn primary" onClick={() => onOpenFirm?.(firm.id)}>Firmanın panelini aç (Özet, Kayıtlar, Sorular)</button>
+        <DavetLinki firmId={firm.id} firmName={firm.name} role="patron" toast={toast} />
+        <DavetLinki firmId={firm.id} firmName={firm.name} role="musavir" toast={toast} />
         <FirmaKodu name={firm.name} code={firm.join_code} />
         <Acilis firm={{ firm_id: firm.id, firm_name: firm.name }} toast={toast} />
         <Uyeler firmId={firm.id} isAdmin myId={user.id} toast={toast} />

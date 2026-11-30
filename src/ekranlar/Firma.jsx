@@ -154,3 +154,66 @@ export function Araclar({ firmId, toast }) {
     </div>
   );
 }
+
+// Patron / mali müşavir için tek kullanımlık davet linki (7 gün geçerli).
+export function DavetLinki({ firmId, firmName, role, toast }) {
+  const label = role === "patron" ? "Patron" : "Mali müşavir";
+  const [link, setLink] = useState("");
+  const [src, setSrc] = useState("");
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase
+      .from("invites")
+      .select("created_at, expires_at, used_at, revoked_at")
+      .eq("firm_id", firmId)
+      .eq("role", role)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    setState(data?.[0] || null);
+  }, [firmId, role]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (link) QRCode.toDataURL(link, { width: 400, margin: 1 }).then(setSrc);
+  }, [link]);
+
+  async function create() {
+    if (state && !state.used_at && !state.revoked_at && new Date(state.expires_at) > new Date()
+      && !window.confirm("Geçerli bir link zaten var. Yeni link oluşturursan eskisi çalışmaz. Devam edilsin mi?")) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc("create_invite", { fid: firmId, r: role });
+    setBusy(false);
+    if (error) return toast("Davet linki oluşturulamadı.");
+    setLink(`${window.location.origin}/#/davet?t=${data}`);
+    load();
+  }
+
+  const msg = `${firmName} için Muhasebecim'e ${label.toLowerCase()} olarak davet edildin. Bu linke tıklayıp kullanıcı adı ve PIN belirle (7 gün geçerli, tek kullanımlık): ${link}`;
+  const fmt = (d) => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+  let status = "Henüz davet oluşturulmadı.";
+  if (state?.used_at) status = `Son davet ${fmt(state.used_at)} tarihinde kullanıldı.`;
+  else if (state && !state.revoked_at && new Date(state.expires_at) > new Date()) status = `Gönderilmiş, kullanılmamış bir link var (${fmt(state.expires_at)} tarihine kadar geçerli).`;
+  else if (state) status = "Son linkin süresi doldu ya da iptal edildi.";
+
+  return (
+    <div className="card">
+      <h2>{label} davet linki</h2>
+      <p className="small">{status}</p>
+      {link ? (
+        <div className="stack" style={{ alignItems: "center", textAlign: "center" }}>
+          {src ? <img className="qr" src={src} alt={`${label} davet QR kodu`} /> : null}
+          <p className="small" style={{ wordBreak: "break-all" }}>{link}</p>
+          <div className="row" style={{ width: "100%" }}>
+            <button className="btn grow" onClick={() => { navigator.clipboard?.writeText(msg); toast("Mesaj kopyalandı."); }}>Kopyala</button>
+            <a className="btn grow" href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+          </div>
+          <p className="small">Link sadece şimdi görünür; kaybolursa yenisini oluştur.</p>
+        </div>
+      ) : (
+        <button className="btn primary" disabled={busy} onClick={create}>{busy ? "Oluşturuluyor…" : `${label} davet linki oluştur`}</button>
+      )}
+    </div>
+  );
+}

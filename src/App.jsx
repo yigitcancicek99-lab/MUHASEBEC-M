@@ -3,12 +3,13 @@ import { supabase } from "./supabase";
 import { Nav, Icon, useToast } from "./ui";
 import Giris from "./ekranlar/Giris";
 import Katil from "./ekranlar/Katil";
+import Davet from "./ekranlar/Davet";
 import FisCek from "./ekranlar/FisCek";
 import Gonderdiklerim from "./ekranlar/Gonderdiklerim";
 import Sorular from "./ekranlar/Sorular";
 import Ozet from "./ekranlar/Ozet";
 import Yonetici from "./ekranlar/Yonetici";
-import { FirmaKodu, Uyeler, Araclar } from "./ekranlar/Firma";
+import { FirmaKodu, Uyeler, Araclar, DavetLinki } from "./ekranlar/Firma";
 import Acilis from "./ekranlar/Acilis";
 import Kayitlar from "./ekranlar/Kayitlar";
 import Demirbaslar from "./ekranlar/Demirbaslar";
@@ -47,6 +48,10 @@ export default function App() {
   }, [session, loadCtx]);
 
   const route = hash.replace(/^#\/?/, "");
+  if (route.startsWith("davet")) {
+    const t = new URLSearchParams(route.split("?")[1] || "").get("t") || "";
+    return <Davet token={t} />;
+  }
   if (route.startsWith("katil") && !session) {
     const code = new URLSearchParams(route.split("?")[1] || "").get("kod") || "";
     return <Katil code={code} />;
@@ -172,6 +177,7 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
           <Acilis firm={firm} toast={toast} />
           <Demirbaslar firm={firm} onAdd={() => setAddAsset(true)} />
           <Araclar firmId={firm.firm_id} toast={toast} />
+          <DavetLinki firmId={firm.firm_id} firmName={firm.firm_name} role="musavir" toast={toast} />
           <Uyeler firmId={firm.firm_id} myId={user.id} toast={toast} />
         </div>
       ) : null}

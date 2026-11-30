@@ -7,7 +7,7 @@ import Acilis from "./Acilis";
 export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
   const [firms, setFirms] = useState(null);
   const [open, setOpen] = useState(null);
-  const [form, setForm] = useState({ name: "", vkn: "", ledger_type: "bilanco" });
+  const [form, setForm] = useState({ name: "", vkn: "", ledger_type: "bilanco", gider_secenegi: "7A" });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -26,10 +26,10 @@ export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
     e.preventDefault();
     if (form.name.trim().length < 2) return toast("Firma adını yaz.");
     setBusy(true);
-    const { data, error } = await supabase.from("firms").insert({ name: form.name.trim(), vkn: form.vkn.trim() || null, ledger_type: form.ledger_type }).select("id").single();
+    const { data, error } = await supabase.from("firms").insert({ name: form.name.trim(), vkn: form.vkn.trim() || null, ledger_type: form.ledger_type, gider_secenegi: form.gider_secenegi }).select("id").single();
     setBusy(false);
     if (error) return toast("Firma oluşturulamadı.");
-    setForm({ name: "", vkn: "", ledger_type: "bilanco" });
+    setForm({ name: "", vkn: "", ledger_type: "bilanco", gider_secenegi: "7A" });
     await load();
     setOpen(data.id);
     toast("Firma açıldı. QR'ı patrona gönder; patron kayıt olunca onu 'Patron' olarak onayla.");
@@ -65,6 +65,13 @@ export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
             </select>
           </label>
         </div>
+        <label className="field" htmlFor="gs">Gider hesapları
+          <select id="gs" className="input" value={form.gider_secenegi} onChange={(e) => setForm({ ...form, gider_secenegi: e.target.value })}>
+            <option value="7A">7/A — fonksiyonlarına göre (760, 770, 780…)</option>
+            <option value="7B">7/B — çeşitlerine göre (790–797)</option>
+          </select>
+          <span className="small">Firmanın hangi seçeneği kullandığını mali müşavirine sor.</span>
+        </label>
         <button className="btn primary" disabled={busy}>Firmayı aç</button>
       </form>
       {firms === null ? <p className="empty">Yükleniyor…</p> : null}

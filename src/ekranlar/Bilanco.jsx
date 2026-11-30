@@ -87,6 +87,14 @@ export default function Bilanco({ firm }) {
   const [cur, setCur] = useState(null);
   const [prev, setPrev] = useState(null);
   const [err, setErr] = useState("");
+  const [names, setNames] = useState({});
+
+  // Hesap adları: Tek Düzen Hesap Planı bilgi tabanından
+  useEffect(() => {
+    supabase.from("hesap_plani").select("kod, ad").then(({ data }) => {
+      const m = {}; (data || []).forEach((h) => { m[h.kod] = h.ad; }); setNames(m);
+    });
+  }, []);
 
   const prevDate = useMemo(() => { const d = new Date(tarih + "T12:00:00"); d.setDate(d.getDate() - 7); return iso(d); }, [tarih]);
 
@@ -133,7 +141,7 @@ export default function Bilanco({ firm }) {
                     const p = pg.kalemler.find((x) => x.kod === kod);
                     return (
                       <div key={kod} className="bl-row bl-acc">
-                        <span>{kod} {AD[kod] || `${kod} hesabı`}</span><span>{fmt(c?.tutar || 0)}</span><span>{fmt(p?.tutar || 0)}</span>
+                        <span>{kod} {names[kod] || AD[kod] || `${kod} hesabı`}</span><span>{fmt(c?.tutar || 0)}</span><span>{fmt(p?.tutar || 0)}</span>
                       </div>
                     );
                   })}

@@ -4,7 +4,7 @@ import { Header } from "../ui";
 import { FirmaKodu, Uyeler, Araclar } from "./Firma";
 import Acilis from "./Acilis";
 
-export default function Yonetici({ user, toast, onFirmsLoaded }) {
+export default function Yonetici({ user, toast, onFirmsLoaded, onOpenFirm }) {
   const [firms, setFirms] = useState(null);
   const [open, setOpen] = useState(null);
   const [form, setForm] = useState({ name: "", vkn: "", ledger_type: "bilanco" });
@@ -41,6 +41,7 @@ export default function Yonetici({ user, toast, onFirmsLoaded }) {
       <div className="page">
         <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => { setOpen(null); load(); }}>← Firmalar</button>
         <Header eyebrow={firm.ledger_type === "bilanco" ? "Bilanço esası" : "İşletme defteri"} title={firm.name} />
+        <button className="btn primary" onClick={() => onOpenFirm?.(firm.id)}>Firmanın panelini aç (Özet, Kayıtlar, Sorular)</button>
         <FirmaKodu name={firm.name} code={firm.join_code} />
         <Acilis firm={{ firm_id: firm.id, firm_name: firm.name }} toast={toast} />
         <Uyeler firmId={firm.id} isAdmin myId={user.id} toast={toast} />
@@ -76,6 +77,10 @@ export default function Yonetici({ user, toast, onFirmsLoaded }) {
           </div>
           {f.pending ? <span className="pill pill-amber">{f.pending} onay bekliyor</span> : null}
         </button>
+      ))}
+      {firms?.length ? <span className="section-label">Hızlı erişim</span> : null}
+      {firms?.map((f) => (
+        <button key={"p" + f.id} className="btn" onClick={() => onOpenFirm?.(f.id)}>{f.name} panelini aç</button>
       ))}
     </div>
   );

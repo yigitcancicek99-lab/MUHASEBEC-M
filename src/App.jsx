@@ -65,19 +65,35 @@ function Main({ ctx, user, reload, toast, toastNode }) {
   const pending = (ctx.memberships || []).filter((m) => m.status === "pending");
   const [firmId, setFirmId] = useState(active[0]?.firm_id || null);
   const [mode, setMode] = useState(ctx.is_admin ? "admin" : "firm");
-  const firm = active.find((m) => m.firm_id === firmId) || active[0];
   const [qCount, setQCount] = useState(0);
   const [adminFirms, setAdminFirms] = useState([]);
   const firmsById = useMemo(() => Object.fromEntries(adminFirms.map((f) => [f.id, f.name])), [adminFirms]);
 
+  // Yönetici tüm firmaları görür ve herhangi birinin panelini patron yetkisiyle açabilir
+  useEffect(() => {
+    if (!ctx.is_admin) return;
+    supabase.from("firms").select("id, name, join_code").order("name").then(({ data }) => setAdminFirms(data || []));
+  }, [ctx.is_admin]);
+  const viewable = useMemo(() => {
+    const list = [...active];
+    if (ctx.is_admin) {
+      adminFirms.forEach((f) => {
+        if (!list.some((m) => m.firm_id === f.id)) list.push({ firm_id: f.id, firm_name: f.name, role: "patron", status: "active", join_code: f.join_code, viaAdmin: true });
+      });
+    }
+    return list;
+  }, [active, adminFirms, ctx.is_admin]);
+  const firm = viewable.find((m) => m.firm_id === firmId) || viewable[0];
+  const openFirm = (id) => { setFirmId(id); setMode("firm"); };
+
   const logout = () => supabase.auth.signOut();
 
-  const switcher = (active.length > 1 || (ctx.is_admin && active.length > 0)) ? (
+  const switcher = (viewable.length > 1 || (ctx.is_admin && viewable.length > 0)) ? (
     <div className="row no-print" style={{ padding: "12px 20px 0", maxWidth: 560, margin: "0 auto", width: "100%" }}>
       <select className="input grow" aria-label="Görünüm" value={mode === "admin" ? "admin" : firm?.firm_id}
-        onChange={(e) => { if (e.target.value === "admin") setMode("admin"); else { setMode("firm"); setFirmId(e.target.value); } }}>
+        onChange={(e) => { if (e.target.value === "admin") setMode("admin"); else openFirm(e.target.value); }}>
         {ctx.is_admin ? <option value="admin">Yönetici paneli</option> : null}
-        {active.map((m) => <option key={m.firm_id} value={m.firm_id}>{m.firm_name}</option>)}
+        {viewable.map((m) => <option key={m.firm_id} value={m.firm_id}>{m.firm_name}{m.viaAdmin ? " (yönetici olarak)" : ""}</option>)}
       </select>
       <button className="btn small" onClick={logout} aria-label="Çıkış yap"><Icon.logout size={18} /></button>
     </div>
@@ -89,7 +105,7 @@ function Main({ ctx, user, reload, toast, toastNode }) {
   );
 
   if (mode === "admin" && ctx.is_admin) {
-    return <AdminShell user={user} toast={toast} switcher={switcher} toastNode={toastNode} firmsById={firmsById} setAdminFirms={setAdminFirms} />;
+    return <AdminShell user={user} toast={toast} switcher={switcher} toastNode={toastNode} firmsById={firmsById} setAdminFirms={setAdminFirms} onOpenFirm={openFirm} />;
   }
 
   if (!firm) {
@@ -181,7 +197,7 @@ function MusavirShell({ firm, toast, switcher, toastNode }) {
   );
 }
 
-function AdminShell({ user, toast, switcher, toastNode, firmsById, setAdminFirms }) {
+function AdminShell({ user, toast, switcher, toastNode, firmsById, setAdminFirms, onOpenFirm }) {
   const [tab, setTab] = useState("firmalar");
   const [qCount, setQCount] = useState(0);
   const tabs = [
@@ -194,7 +210,7 @@ function AdminShell({ user, toast, switcher, toastNode, firmsById, setAdminFirms
   return (
     <div className="app">
       {switcher}
-      {tab === "firmalar" ? <Yonetici user={user} toast={toast} onFirmsLoaded={setAdminFirms} /> : (
+      {tab === "firmalar" ? <Yonetici user={user} toast={toast} onFirmsLoaded={setAdminFirms} onOpenFirm={onOpenFirm} /> : (
         <Sorular title="Tüm firmaların soruları" eyebrow="Yönetici" userId={user.id} firmsById={firmsById} onCount={setQCount} />
       )}
       <Nav tabs={tabs} active={tab} onChange={setTab} />

@@ -9,6 +9,7 @@ const TYPES = [
   { v: "gelir", l: "Gelir / satış" },
   { v: "tahsilat", l: "Tahsilat (bana ödendi)" },
   { v: "odeme", l: "Ödeme (ben ödedim)" },
+  { v: "demirbas", l: "Demirbaş alımı (bilgisayar, makine, mobilya…)" },
 ];
 const METHODS = [
   { v: "nakit", l: "Nakit" },
@@ -22,8 +23,8 @@ const parseTL = (s) => {
   return isNaN(n) ? NaN : n;
 };
 
-export default function ElleGir({ firm, user, toast, onDone }) {
-  const [f, setF] = useState({ type: "gider", date: today(), amount: "", vat: "20", method: "nakit", counterparty: "", description: "", vehicle_id: "" });
+export default function ElleGir({ firm, user, toast, onDone, initialType = "gider" }) {
+  const [f, setF] = useState({ life: "", type: initialType, date: today(), amount: "", vat: "20", method: "nakit", counterparty: "", description: "", vehicle_id: "" });
   const [vehicles, setVehicles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -33,7 +34,8 @@ export default function ElleGir({ firm, user, toast, onDone }) {
     supabase.from("vehicles").select("id, plate").eq("firm_id", firm.firm_id).order("plate").then(({ data }) => setVehicles(data || []));
   }, [firm.firm_id]);
 
-  const hasVat = f.type === "gider" || f.type === "gelir";
+  const hasVat = f.type === "gider" || f.type === "gelir" || f.type === "demirbas";
+  const isAsset = f.type === "demirbas";
   const needsParty = f.type === "tahsilat" || f.type === "odeme";
 
   async function save(e) {
@@ -44,6 +46,8 @@ export default function ElleGir({ firm, user, toast, onDone }) {
     if (f.description.trim().length < 3) return setErr("Ne olduğunu kısaca yaz.");
     if (needsParty && !f.counterparty.trim()) return setErr("Kimden alındı / kime ödendi?");
     if (f.date > today()) return setErr("İleri tarihli kayıt girilemez.");
+    const life = f.life === "" ? null : Number(f.life);
+    if (isAsset && life !== null && !(life >= 1 && life <= 50)) return setErr("Kullanım ömrünü yıl olarak yaz (1-50) ya da boş bırak.");
     setBusy(true);
     const { error } = await supabase.from("documents").insert({
       firm_id: firm.firm_id,
@@ -62,6 +66,7 @@ export default function ElleGir({ firm, user, toast, onDone }) {
         vendor: f.counterparty.trim() || null,
         description: f.description.trim(),
         has_document: false,
+        ...(isAsset ? { useful_life: life } : {}),
       },
     });
     setBusy(false);
@@ -102,9 +107,14 @@ export default function ElleGir({ firm, user, toast, onDone }) {
         <label className="field" htmlFor="c">{needsParty ? "Kimden / kime" : "Firma veya kişi (varsa)"}
           <input id="c" className="input" placeholder="ör. ABC İnşaat" value={f.counterparty} onChange={set("counterparty")} />
         </label>
-        <label className="field" htmlFor="ds">Açıklama
-          <input id="ds" className="input" placeholder="ör. Depo için nalbur alışverişi" value={f.description} onChange={set("description")} />
+        <label className="field" htmlFor="ds">{isAsset ? "Demirbaşın adı" : "Açıklama"}
+          <input id="ds" className="input" placeholder={isAsset ? "ör. Dizüstü bilgisayar (Lenovo)" : "ör. Depo için nalbur alışverişi"} value={f.description} onChange={set("description")} />
         </label>
+        {isAsset ? (
+          <label className="field" htmlFor="lf">Kullanım ömrü (yıl, biliyorsan)
+            <input id="lf" className="input" inputMode="numeric" placeholder="Boş bırakırsan asistan GİB listesinden bulur" value={f.life} onChange={set("life")} />
+          </label>
+        ) : null}
         {vehicles.length ? (
           <label className="field" htmlFor="vh">Araç (varsa)
             <select id="vh" className="input" value={f.vehicle_id} onChange={set("vehicle_id")}>
@@ -113,7 +123,7 @@ export default function ElleGir({ firm, user, toast, onDone }) {
             </select>
           </label>
         ) : null}
-        {f.type === "gider" ? <p className="small" style={{ margin: 0 }}>Belgesi olmayan gider vergide gider yazılamayabilir; kayıt "belgesiz" olarak işaretlenir ve müşavir bunu görür.</p> : null}
+        {f.type === "gider" || isAsset ? <p className="small" style={{ margin: 0 }}>Belgesi olmayan gider vergide gider yazılamayabilir; kayıt "belgesiz" olarak işaretlenir ve müşavir bunu görür.</p> : null}
         {err ? <p className="error">{err}</p> : null}
         <div className="row">
           {onDone ? <button type="button" className="btn grow" onClick={onDone} disabled={busy}>Vazgeç</button> : null}

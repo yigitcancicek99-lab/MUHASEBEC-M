@@ -10,6 +10,9 @@ import Ozet from "./ekranlar/Ozet";
 import Yonetici from "./ekranlar/Yonetici";
 import { FirmaKodu, Uyeler, Araclar } from "./ekranlar/Firma";
 import Acilis from "./ekranlar/Acilis";
+import Kayitlar from "./ekranlar/Kayitlar";
+import Demirbaslar from "./ekranlar/Demirbaslar";
+import ElleGir from "./ekranlar/ElleGir";
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash);
@@ -126,11 +129,13 @@ function CalisanShell({ firm, user, toast, switcher, toastNode }) {
 
 function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount }) {
   const [tab, setTab] = useState("ozet");
+  const [addAsset, setAddAsset] = useState(false);
   useEffect(() => {
     supabase.from("questions").select("id", { count: "exact", head: true }).eq("firm_id", firm.firm_id).eq("status", "acik").then(({ count }) => setQCount(count || 0));
   }, [firm.firm_id, setQCount, tab]);
   const tabs = [
     { id: "ozet", label: "Özet", icon: Icon.chart },
+    { id: "kayitlar", label: "Kayıtlar", icon: Icon.list },
     { id: "cek", label: "Fiş çek", icon: Icon.camera },
     { id: "sorular", label: "Sorular", icon: Icon.question, badge: qCount || null },
     { id: "firma", label: "Firma", icon: Icon.people },
@@ -139,14 +144,19 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
     <div className="app">
       {switcher}
       {tab === "ozet" ? <Ozet firm={firm} user={user} canRequest /> : null}
+      {tab === "kayitlar" ? <Kayitlar firm={firm} toast={toast} /> : null}
       {tab === "cek" ? <FisCek firm={firm} user={user} toast={toast} /> : null}
       {tab === "sorular" ? <Sorular eyebrow={firm.firm_name} firmId={firm.firm_id} userId={user.id} onCount={setQCount} /> : null}
-      {tab === "firma" ? (
+      {tab === "firma" && addAsset ? (
+        <ElleGir firm={firm} user={user} toast={toast} initialType="demirbas" onDone={() => setAddAsset(false)} />
+      ) : null}
+      {tab === "firma" && !addAsset ? (
         <div className="page">
           <FirmaKodu name={firm.firm_name} code={firm.join_code} />
           <Acilis firm={firm} toast={toast} />
-          <Uyeler firmId={firm.firm_id} myId={user.id} toast={toast} />
+          <Demirbaslar firm={firm} onAdd={() => setAddAsset(true)} />
           <Araclar firmId={firm.firm_id} toast={toast} />
+          <Uyeler firmId={firm.firm_id} myId={user.id} toast={toast} />
         </div>
       ) : null}
       <Nav tabs={tabs} active={tab} onChange={setTab} />
@@ -155,14 +165,17 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
   );
 }
 
-function MusavirShell({ firm, switcher, toastNode }) {
+function MusavirShell({ firm, toast, switcher, toastNode }) {
+  const [tab, setTab] = useState("kayitlar");
+  const tabs = [
+    { id: "kayitlar", label: "Kayıtlar", icon: Icon.list },
+    { id: "ozet", label: "Özet", icon: Icon.chart },
+  ];
   return (
     <div className="app">
       {switcher}
-      <Ozet firm={firm} />
-      <div className="page" style={{ paddingTop: 0 }}>
-        <div className="card"><h2>Defter</h2><p className="sub" style={{ fontSize: 13 }}>Yevmiye, büyük defter, mizan ve dışa aktarma ekranı bir sonraki aşamada burada olacak.</p></div>
-      </div>
+      {tab === "kayitlar" ? <Kayitlar firm={firm} toast={toast} /> : <Ozet firm={firm} />}
+      <Nav tabs={tabs} active={tab} onChange={setTab} />
       {toastNode}
     </div>
   );

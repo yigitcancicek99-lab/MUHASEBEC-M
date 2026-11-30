@@ -27,9 +27,9 @@ export default function Ozet({ firm, user, canRequest = false }) {
       const L = lines.data || [];
       const sum = (pred, f) => L.filter((l) => pred(l.account_code)).reduce((s, l) => s + Number(f(l)), 0);
       // Tek Düzen Hesap Planı: 60 satışlar ve 64 diğer gelirler (eksi 61 indirimler) gelir;
-      // 62-63, 65-66, 68 ve 70-77 gider/maliyet hesaplarıdır.
+      // 62-63, 65-66, 68 ve 70-78 gider/maliyet hesaplarıdır.
       const gelir = sum((c) => /^(60|64)/.test(c), (l) => l.credit - l.debit) - sum((c) => /^61/.test(c), (l) => l.debit - l.credit);
-      const gider = sum((c) => /^(62|63|65|66|68|7[0-7])/.test(c), (l) => l.debit - l.credit);
+      const gider = sum((c) => /^(62|63|65|66|68|7[0-8])/.test(c), (l) => l.debit - l.credit);
       setD({ docs: docs.data || [], insight: insight.data?.[0], gelir, gider, pending: (pend.count || 0) > 0 });
     })();
   }, [firm.firm_id, tick]);

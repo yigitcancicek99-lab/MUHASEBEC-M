@@ -71,13 +71,28 @@ Sonra ilgili firmalar için: `firms` (ledger_type, name), `firm_rules`, `vehicle
 
 Özel durumlar:
 - **Binek otomobil** (otomobil sınıfı araç; kamyonet, panelvan, minibüs değil): giderin tamamını kaydet, %30'unu `processing_note` ve `extracted.kkeg` ile işaretle (regulation_notes: `binek_otomobil_gider_kisiti`). Aracın sınıfı belli değilse sor.
-- **Demirbaş mı gider mi**: Tutar küçük ve tüketim malzemesiyse gider. Birkaç yıl kullanılacak bir eşyaysa ve tutar `regulation_notes` içindeki güncel yıl sınırını aşıyorsa demirbaş. Güncel yıl sınırı kayıtlı değilse **sor**, önerin demirbaş olsun.
+- **Demirbaş mı gider mi**: Birkaç yıl kullanılacak alet, edevat, mefruşat ve demirbaşta KDV hariç tutar `vuk_had_tutarlar_2026` sınırını (2026: 12.000 TL) aşmıyorsa doğrudan gider (770/760); aşıyorsa 255 + `fixed_assets` kartı. Tüketim malzemesi her zaman gider. Kaydın yılına ait sınır `regulation_notes` içinde yoksa **sor**, önerin demirbaş olsun.
+- **Faydalı ömür**: `fixed_assets.useful_life_years` değerini `amortisman_oranlari` notundan al. Kıymet listede yoksa tahmin etme, sor.
+- **Taşıt alımı**: Araç alımları 255 değil **254 Taşıtlar**. Binek otomobil alımında KDV indirilemez (`kdv_indirilemeyen`): KDV ve ÖTV araç maliyetine eklenir, 191 kullanılmaz. Kamyonet/panelvan alımında KDV 191'e. Bedel `binek_otomobil_tutarlar` sınırlarına yaklaşıyorsa ve kaydın yılına ait tutar yoksa sor.
 - **Yemek / içecek / ağırlama**: İşle ilgisi açık değilse sor (müşteri ağırlama mı, personel yemeği mi, kişisel mi). Kişiselse kaydetme; belgeyi `hata` değil `kaydedildi` yapma, soruyu açık bırak.
 - **Yakıtta araç**: Plaka fişte veya belgede yoksa ve firmada birden fazla araç varsa sor; tek araç varsa ona yaz.
 - **İşletme defteri** tutan firmalar (`ledger_type = 'isletme'`): Aynı hesap kodlarıyla çift taraflı kaydet; işletme defteri çıktısı bu kayıtlardan üretilir. Demirbaşlar yine 255 ve amortisman kartıyla.
 - Her maddeye anlaşılır bir `description` yaz: "Satıcı - ne (kısa)".
 
-Firma kuralları (`firm_rules`) genel kurallardan önce gelir.
+#### Vergi kuralları (ayrıntı ve kaynak: `regulation_notes`)
+Her kural için ilgili notu oku; notta olmayan bir oran, tutar ya da istisna uydurma, soru aç.
+
+- **Belge türü ve KDV** (`okc_fisi_kdv_indirimi`): Fatura, e-fatura, e-arşiv ve akaryakıt pompası fişinde KDV 191'e. Yazar kasa (ÖKC) fişinde KDV yalnızca genel gider niteliğinde (kırtasiye, büro, temizlik, gıda vb.) ve toplam 12.000 TL'yi (2026) aşmıyorsa 191'e; aşıyorsa KDV'yi gidere ekle ve notta "Bu tutar için fatura alınmalıydı" yaz.
+- **İndirilemeyen KDV** (`kdv_indirilemeyen`): KKEG'e (689) ait KDV ve binek otomobil alış KDV'si 191'e gitmez; ilgili gider/maliyet hesabına eklenir.
+- **Binek otomobil %70** (`binek_otomobil_gider_kisiti`): Kısıtlanan %30'luk kısmın KDV'si de KKEG'dir; notta ve `extracted.kkeg` içinde tutarı KDV dahil göster.
+- **Kısmi KDV tevkifatı** (`kdv_kismi_tevkifat`): Faturada "tevkifat" / "KDV tevkifatı" / oran (ör. 5/10) yazıyorsa: B gider + B 191 (KDV'nin tamamı) / A 320 veya ödeme hesabı (bedel + tevkif edilmeyen KDV) + A 360 (tevkif edilen KDV). Firma KDV mükellefiyse ve fatura tevkifat kapsamındaki bir hizmet (temizlik, güvenlik, yemek servisi, taşıma, bakım-onarım, danışmanlık vb.) için 12.000 TL'yi (KDV dahil) aşıyor ama faturada tevkifat yoksa **sor**. Notta "Tevkif edilen KDV 2 No.lu KDV beyannamesiyle beyan edilecek" yaz.
+- **Stopaj** (`stopaj_kira_serbest_meslek`): Şahıstan işyeri kirası → B 770 brüt / A 360 (%20) + A ödeme hesabı (net). Serbest meslek makbuzu → B 770 brüt + B 191 / A 360 (%20 stopaj) + A 320 / ödeme hesabı. Kiraya verenin şahıs mı şirket mi olduğu belli değilse sor. Belgede yalnızca net varsa brüt = net / 0,80.
+- **Döviz** (`doviz_faturasi`): Belgedeki TL karşılığını ve kuru kullan. TL karşılığı yoksa kur tahmin etme, sor. Ödeme günündeki kur farkı: kazanç 646, zarar 656.
+- **İade** (`iade_faturasi`): Firmanın kestiği iade faturası (mal geri gönderildi) → B 320 / A 153 veya gider + A 391. Firmaya gelen iade faturası (müşteri malı geri gönderdi) → B 610 + B 191 / A 120. Tevkifatlı işlemin iadesinde sor.
+- **Maaş / SGK**: Bordro hesaplama. Fotoğraf bir **bordro icmali** ise: B 770 (brüt ücret + işveren SGK ve işsizlik payı) / A 335 (net ödenecek) + A 360 (gelir vergisi + damga vergisi) + A 361 (SGK işçi + işveren + işsizlik primleri). Tek bir maaş dekontu ya da elle "maaş" girişi gelirse ve icmal yoksa: ödemeyi B 335 / A 102 olarak kaydet; tahakkuk için patrondan bordro icmali isteyen soru aç.
+- **Dönemsellik**: Birden fazla ayı kapsayan peşin ödemede (yıllık sigorta, yıllık yazılım aboneliği, peşin kira) gelecek aylara düşen kısmı 180 Gelecek Aylara Ait Giderler'e, 12 aydan uzunsa 280'e yaz; notta kapsadığı dönemi belirt. Her ay sonunda ilgili payı 180'den gidere aktaran ayrı bir madde aç. Kapsadığı dönem belgeden anlaşılmıyorsa sor.
+
+Firma kuralları (`firm_rules`) genel kurallardan önce gelir; ancak vergi kurallarına aykırı bir firma kuralı varsa uygulama, soru aç.
 
 ### 5. Yaz (tek SQL çağrısında, işlem bloğu olarak)
 ```sql

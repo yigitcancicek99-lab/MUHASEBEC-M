@@ -41,7 +41,7 @@ export default function Kayitlar({ firm, toast }) {
     setRows(null);
     const [y, m] = month.split("-").map(Number);
     const from = `${month}-01`;
-    const to = new Date(y, m, 1).toISOString().slice(0, 10);
+    const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
     (async () => {
       const { data } = await supabase
         .from("journal_entries")

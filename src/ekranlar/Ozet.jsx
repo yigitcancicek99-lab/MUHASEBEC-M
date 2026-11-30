@@ -18,10 +18,11 @@ export default function Ozet({ firm, user, canRequest = false }) {
   useEffect(() => {
     (async () => {
       const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
+      const monthStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-01`;
       const [docs, insight, lines, pend] = await Promise.all([
         supabase.from("documents").select("status, kind, extracted, created_at").eq("firm_id", firm.firm_id).gte("created_at", start.toISOString()),
         supabase.from("cfo_insights").select("content, period, created_at").eq("firm_id", firm.firm_id).order("created_at", { ascending: false }).limit(1),
-        supabase.from("journal_lines").select("account_code, debit, credit, journal_entries!inner(entry_date)").eq("firm_id", firm.firm_id).gte("journal_entries.entry_date", start.toISOString().slice(0, 10)),
+        supabase.from("journal_lines").select("account_code, debit, credit, journal_entries!inner(entry_date)").eq("firm_id", firm.firm_id).gte("journal_entries.entry_date", monthStart),
         supabase.from("cfo_requests").select("id", { count: "exact", head: true }).eq("firm_id", firm.firm_id).is("done_at", null),
       ]);
       const L = lines.data || [];

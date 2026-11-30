@@ -9,6 +9,7 @@ import Sorular from "./ekranlar/Sorular";
 import Ozet from "./ekranlar/Ozet";
 import Yonetici from "./ekranlar/Yonetici";
 import { FirmaKodu, Uyeler, Araclar } from "./ekranlar/Firma";
+import Acilis from "./ekranlar/Acilis";
 
 function useHash() {
   const [hash, setHash] = useState(window.location.hash);
@@ -132,7 +133,7 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
     { id: "ozet", label: "Özet", icon: Icon.chart },
     { id: "cek", label: "Fiş çek", icon: Icon.camera },
     { id: "sorular", label: "Sorular", icon: Icon.question, badge: qCount || null },
-    { id: "firma", label: "Ekip", icon: Icon.people },
+    { id: "firma", label: "Firma", icon: Icon.people },
   ];
   return (
     <div className="app">
@@ -143,6 +144,7 @@ function PatronShell({ firm, user, toast, switcher, toastNode, qCount, setQCount
       {tab === "firma" ? (
         <div className="page">
           <FirmaKodu name={firm.firm_name} code={firm.join_code} />
+          <Acilis firm={firm} toast={toast} />
           <Uyeler firmId={firm.firm_id} myId={user.id} toast={toast} />
           <Araclar firmId={firm.firm_id} toast={toast} />
         </div>

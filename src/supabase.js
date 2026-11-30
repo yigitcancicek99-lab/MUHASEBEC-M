@@ -58,4 +58,5 @@ export const KINDS = [
   { v: "tahsilat", l: "Tahsilat / ödeme" },
   { v: "ruhsat", l: "Araç ruhsatı" },
   { v: "diger", l: "Diğer" },
+  { v: "manuel", l: "Elle giriş" },
 ];

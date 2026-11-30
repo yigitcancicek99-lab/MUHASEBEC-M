@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabase";
 import { Header } from "../ui";
 import { FirmaKodu, Uyeler, Araclar } from "./Firma";
+import Acilis from "./Acilis";
 
 export default function Yonetici({ user, toast, onFirmsLoaded }) {
   const [firms, setFirms] = useState(null);
@@ -41,6 +42,7 @@ export default function Yonetici({ user, toast, onFirmsLoaded }) {
         <button className="btn small" style={{ alignSelf: "flex-start" }} onClick={() => { setOpen(null); load(); }}>← Firmalar</button>
         <Header eyebrow={firm.ledger_type === "bilanco" ? "Bilanço esası" : "İşletme defteri"} title={firm.name} />
         <FirmaKodu name={firm.name} code={firm.join_code} />
+        <Acilis firm={{ firm_id: firm.id, firm_name: firm.name }} toast={toast} />
         <Uyeler firmId={firm.id} isAdmin myId={user.id} toast={toast} />
         <Araclar firmId={firm.id} toast={toast} />
       </div>

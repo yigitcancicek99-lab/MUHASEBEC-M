@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase, KINDS } from "../supabase";
 import { compressImage } from "../resim";
 import { Header, Icon } from "../ui";
+import ElleGir from "./ElleGir";
 
 export default function FisCek({ firm, user, toast }) {
   const inputRef = useRef(null);
@@ -13,6 +14,7 @@ export default function FisCek({ firm, user, toast }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [manual, setManual] = useState(false);
 
   useEffect(() => {
     supabase.from("vehicles").select("id, plate").eq("firm_id", firm.firm_id).order("plate").then(({ data }) => setVehicles(data || []));
@@ -65,6 +67,8 @@ export default function FisCek({ firm, user, toast }) {
     toast("Gönderildi. Dijital muhasebecin sıradaki turda işleyecek.");
   }
 
+  if (manual) return <ElleGir firm={firm} user={user} toast={toast} onDone={() => setManual(false)} />;
+
   return (
     <div className="page">
       <Header eyebrow={firm.firm_name} title="Fiş çek" />
@@ -90,7 +94,7 @@ export default function FisCek({ firm, user, toast }) {
             <label className="field" htmlFor="kind">
               Belge türü
               <select id="kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
-                {KINDS.map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
+                {KINDS.filter((k) => k.v !== "manuel").map((k) => <option key={k.v} value={k.v}>{k.l}</option>)}
               </select>
             </label>
             <label className="field" htmlFor="veh">
@@ -116,6 +120,9 @@ export default function FisCek({ firm, user, toast }) {
           <Icon.camera size={30} color="#fff" />
         </button>
       )}
+      {!file ? (
+        <button type="button" className="btn" onClick={() => setManual(true)}>Fişim yok, elle gir</button>
+      ) : null}
     </div>
   );
 }
